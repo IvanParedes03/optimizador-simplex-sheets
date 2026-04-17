@@ -2,6 +2,9 @@ from fastapi import FastAPI, Header, HTTPException
 from pulp import *
 from pydantic import BaseModel
 from typing import List
+import os
+
+SECRET_KEY = os.getenv("API_KEY")
 
 app = FastAPI()
 
@@ -25,7 +28,7 @@ def home():
 @app.post("/resolver")
 def resolver(data: Problema, x_api_key: str = Header(None)):
     # Seguridad básica para que solo tú uses tu Space
-    if x_api_key != "TU_CLAVE_SECRETA_SUPER_SEGURA":
+    if x_api_key != SECRET_KEY:
         raise HTTPException(status_code=403, detail="Acceso denegado")
 
     # --- Lógica de PuLP ---
