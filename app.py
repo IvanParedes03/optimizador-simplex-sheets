@@ -2,9 +2,8 @@ from fastapi import FastAPI, Header, HTTPException
 from pulp import *
 from pydantic import BaseModel
 from typing import List
-import os
 
-SECRET_KEY = os.getenv("API_KEY")
+SECRET_KEY = "password1234"
 
 app = FastAPI()
 
