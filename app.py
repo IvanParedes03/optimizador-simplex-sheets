@@ -56,3 +56,6 @@ def resolver(data: Problema, x_api_key: str = Header(None)):
         "variables": [[v.name, v.varValue, "---"] for v in variables],
         "restricciones": [[n, prob.constraints[n].pi, prob.constraints[n].slack] for n in [r.nombre for r in data.restricciones]]
     }
+@app.api_route("/debug", methods=["GET", "POST"])
+def debug():
+    return {"status": "El servidor está funcionando y esta ruta es accesible"}
