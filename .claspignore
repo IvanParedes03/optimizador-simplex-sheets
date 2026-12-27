@@ -1,0 +1,11 @@
+# Ignorar archivos del backend Python y documentación al usar `clasp push`
+app.py
+Dockerfile
+requirements.txt
+README.md
+.gitattributes
+.gitignore
+docs/**
+tests/**
+*.py
+*.md

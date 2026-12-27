@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Optimizador Simplex (HiGHS WASM)</title>
+  <style>
+    :root {
+      --navy: #1a365d;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --teal: #0d9488;
+      --teal-soft: #f0fdfa;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.45;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, var(--navy), #2b6cb0);
+      color: #fff;
+      padding: 12px 14px 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .engine-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .engine-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #facc15;
+    }
+
+    .engine-dot.ready { background: #4ade80; }
+    .engine-dot.error { background: #f87171; }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-top: 10px;
+      background: rgba(15, 23, 42, 0.22);
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--navy);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Main container */
+    .content {
+      padding: 12px;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--blue-hover);
+    }
+
+    .btn-secondary {
+      background: var(--blue-soft);
+      color: var(--blue);
+      border: 1px solid #bfdbfe;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #dbeafe;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .btn-sm {
+      padding: 5px 8px;
+      font-size: 11.5px;
+      width: auto;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-row > .btn {
+      flex: 1;
+    }
+
+    /* Segmented toggle */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #e2e8f0;
+      border-radius: 8px;
+      padding: 3px;
+      margin-bottom: 10px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #fff;
+      color: var(--navy);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Form controls */
+    .field {
+      margin-bottom: 8px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 3px;
+    }
+
+    .input, select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 12.5px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .input:focus, select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+
+    .range-group {
+      display: flex;
+      gap: 5px;
+    }
+
+    .range-group .input {
+      flex: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+
+    .pick-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--navy);
+      border-radius: 7px;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pick-btn:hover {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #334155;
+      margin: 6px 0 8px;
+      cursor: pointer;
+    }
+
+    /* Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .preset-card {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-card:hover {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .preset-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--navy);
+    }
+
+    .preset-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Alerts / Banner */
+    .alert {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .alert.show { display: block; }
+    .alert-info { background: var(--blue-soft); color: #1e40af; border: 1px solid #bfdbfe; }
+    .alert-success { background: var(--green-soft); color: #166534; border: 1px solid #bbf7d0; }
+    .alert-error { background: var(--red-soft); color: #991b1b; border: 1px solid #fecaca; }
+    .alert-warn { background: var(--amber-soft); color: #92400e; border: 1px solid #fde68a; }
+
+    /* Math preview */
+    .math-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    .math-box .kw { color: #60a5fa; font-weight: 700; }
+    .math-box .op { color: #fbbf24; }
+
+    /* Results */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #eff6ff, #f0fdfa);
+      border: 1px solid #bae6fd;
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .kpi-value {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.2;
+    }
+
+    .kpi-delta {
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+
+    .kpi-delta.pos { color: var(--green); }
+    .kpi-delta.neg { color: var(--red); }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .status-optimal { background: var(--green-soft); color: #166534; }
+    .status-bad { background: var(--red-soft); color: #991b1b; }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      margin-top: 4px;
+    }
+
+    .mini-table th {
+      text-align: left;
+      padding: 5px 4px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 10.5px;
+      text-transform: uppercase;
+    }
+
+    .mini-table td {
+      padding: 5px 4px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .mini-table tr.binding {
+      background: var(--teal-soft);
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .tag-binding {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--teal);
+      background: #ccfbf1;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* 2D Canvas */
+    .canvas-wrap {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+    }
+
+    canvas#graph2d {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .canvas-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 6px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* What-if sliders */
+    .slider-item {
+      margin-bottom: 9px;
+      padding-bottom: 7px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .slider-item:last-child {
+      border-bottom: none;
+      margin-bottom: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .slider-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--blue);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .help-item {
+      margin-bottom: 10px;
+    }
+
+    .help-item h4 {
+      margin: 0 0 3px;
+      font-size: 12.5px;
+      color: var(--navy);
+    }
+
+    .help-item p {
+      margin: 0;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-top">
+      <h1>Optimizador Simplex</h1>
+      <span class="engine-badge" id="engineBadge">
+        <span class="engine-dot" id="engineDot"></span>
+        <span id="engineText">Cargando HiGHS...</span>
+      </span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="resolver">Resolver</button>
+      <button class="tab-btn" data-tab="plantilla">Plantilla</button>
+      <button class="tab-btn" data-tab="ayuda">Ayuda</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="localBanner" class="alert alert-warn">
+      <strong>Vista previa local:</strong> Estás fuera de Google Sheets. Se cargó un ejemplo 2D para probar HiGHS WASM, el gráfico y el simulador.
+    </div>
+    <div id="globalAlert" class="alert"></div>
+
+    <!-- ==================== TAB 1: RESOLVER ==================== -->
+    <div id="tab-resolver" class="tab-panel active">
+      <div class="card">
+        <div class="card-title">Origen del Modelo</div>
+        <div class="segmented">
+          <button class="seg-btn active" id="modePlantillaBtn" onclick="setSourceMode('plantilla')">Plantilla</button>
+          <button class="seg-btn" id="modeLibreBtn" onclick="setSourceMode('libre')">Modo Libre</button>
+        </div>
+
+        <!-- Modo Plantilla -->
+        <div id="panelPlantilla">
+          <p style="margin:0 0 8px; color:var(--muted); font-size:12px;">
+            Lee automáticamente la hoja <strong>Modelo_Simplex</strong> (o <strong>Modelo_Dinamico</strong>).
+          </p>
+          <div class="btn-row">
+            <button class="btn btn-secondary btn-sm" onclick="cargarPreview()">Previsualizar</button>
+            <button class="btn btn-primary" id="btnResolverPlantilla" onclick="resolverFlujoCompleto()">
+              ⚡ Resolver Ahora
+            </button>
+          </div>
+        </div>
+
+        <!-- Modo Libre (tipo Excel Solver) -->
+        <div id="panelLibre" class="hidden">
+          <div class="grid-2">
+            <div class="field">
+              <label>Sentido</label>
+              <select id="freeSentido">
+                <option value="MAXIMIZAR">Maximizar</option>
+                <option value="MINIMIZAR">Minimizar</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Tipo variables</label>
+              <select id="freeTipo">
+                <option value="Continuous">Continuas</option>
+                <option value="Integer">Enteras</option>
+                <option value="Binary">Binarias (0/1)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Coeficientes de Z (ej. B2:D2)</label>
+            <div class="range-group">
+              <input class="input" id="freeObjRange" placeholder="Ej: B6:C6">
+              <button class="pick-btn" onclick="pickRange('freeObjRange')">Usar sel.</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Matriz de restricciones (ej. B5:D8)</label>
+            <div class="range-group">
+              <input class="input" id="freeMatrixRange" placeholder="Ej: B13:C15">
+              <button class="pick-btn" onclick="pickRange('freeMatrixRange')">Usar sel.</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Signos (&lt;=, &gt;=, =)</label>
+              <div class="range-group">
+                <input class="input" id="freeSignsRange" placeholder="D13:D15">
+                <button class="pick-btn" onclick="pickRange('freeSignsRange')">Sel.</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Límites (RHS)</label>
+              <div class="range-group">
+                <input class="input" id="freeRhsRange" placeholder="E13:E15">
+                <button class="pick-btn" onclick="pickRange('freeRhsRange')">Sel.</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Nombres vars (opc.)</label>
+              <div class="range-group">
+                <input class="input" id="freeVarNamesRange" placeholder="B5:C5">
+                <button class="pick-btn" onclick="pickRange('freeVarNamesRange')">Sel.</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Nombres restr. (opc.)</label>
+              <div class="range-group">
+                <input class="input" id="freeRestrNamesRange" placeholder="A13:A15">
+                <button class="pick-btn" onclick="pickRange('freeRestrNamesRange')">Sel.</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="freeAllowNeg"> Permitir variables negativas (libres)
+          </label>
+
+          <button class="btn btn-primary" id="btnResolverLibre" onclick="resolverFlujoCompleto()">
+            ⚡ Resolver Rangos
+          </button>
+        </div>
+
+        <label class="checkbox-row" style="margin-top:8px; margin-bottom:0;">
+          <input type="checkbox" id="chkAutoWrite" checked>
+          Escribir informe automáticamente en la hoja
+        </label>
+      </div>
+
+      <!-- Vista previa matemática -->
+      <div id="previewCard" class="card hidden">
+        <div class="card-title">
+          <span>Vista Previa Matemática</span>
+          <span id="previewDims" style="font-weight:600; color:var(--blue);"></span>
+        </div>
+        <div id="mathPreview" class="math-box"></div>
+      </div>
+
+      <!-- Resultados -->
+      <div id="resultsSection" class="hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>Solución Óptima</span>
+            <span id="resTimeBadge" style="font-size:11px; color:var(--teal);"></span>
+          </div>
+
+          <div class="kpi-row">
+            <div>
+              <div class="kpi-label">Valor de Z</div>
+              <div class="kpi-value">
+                <span id="resZ">-</span>
+                <span id="resDelta" class="kpi-delta"></span>
+              </div>
+            </div>
+            <span id="resStatusPill" class="status-pill status-optimal">Óptimo</span>
+          </div>
+
+          <div id="resNonOptimalMsg" class="alert alert-error" style="margin-bottom:0;"></div>
+
+          <div id="resTablesWrap">
+            <div style="font-weight:700; font-size:11.5px; color:var(--navy); margin-top:4px;">Variables</div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Var</th>
+                  <th class="num">Valor</th>
+                  <th class="num">C. Red.</th>
+                </tr>
+              </thead>
+              <tbody id="resVarsBody"></tbody>
+            </table>
+
+            <div style="font-weight:700; font-size:11.5px; color:var(--navy); margin-top:10px;">Restricciones</div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Restr.</th>
+                  <th class="num">Holg.</th>
+                  <th class="num">P. Sombra</th>
+                </tr>
+              </thead>
+              <tbody id="resRestrBody"></tbody>
+            </table>
+
+            <div class="btn-row" style="margin-top:10px;">
+              <button class="btn btn-secondary btn-sm" onclick="exportarResultadosManual()">
+                📄 Exportar a Hoja
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="limpiarResultadosSheet()">
+                Limpiar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfico 2D automático -->
+        <div id="graphCard" class="card hidden">
+          <div class="card-title">
+            <span>Región Factible (2D)</span>
+            <span style="font-size:10.5px; color:var(--teal); text-transform:none;">Interactivo</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="graph2d" width="300" height="240"></canvas>
+            <div class="canvas-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background:rgba(13,148,136,0.28); border:1px solid #0d9488;"></span>Región factible</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#dc2626; border-radius:50%;"></span>Óptimo</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#2563eb;"></span>Restricciones</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulador What-If en vivo -->
+        <div id="whatIfCard" class="card hidden">
+          <div class="card-title">
+            <span>Simulador "¿Qué pasaría si...?"</span>
+            <button class="btn btn-outline btn-sm" style="padding:2px 6px; font-size:10.5px;" onclick="resetWhatIf()">Restaurar</button>
+          </div>
+          <p style="margin:0 0 8px; font-size:11.5px; color:var(--muted);">
+            Mueve los controles para recalcular al instante en tu navegador:
+          </p>
+          <div id="whatIfSliders"></div>
+          <button class="btn btn-secondary btn-sm" id="btnApplyWhatIf" style="width:100%; margin-top:6px;" onclick="aplicarEscenarioWhatIf()">
+            Guardar escenario en la plantilla
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: PLANTILLA ==================== -->
+    <div id="tab-plantilla" class="tab-panel">
+      <div class="card">
+        <div class="card-title">Ejemplos Listos en 1 Clic</div>
+        <div class="preset-grid">
+          <button class="preset-card" onclick="crearPlantillaPreset('carpinteria')">
+            <div class="preset-title">🪵 Carpintería 2D (Maximizar + Gráfico)</div>
+            <div class="preset-desc">Mesas y Sillas con 3 recursos. Ideal para ver región factible y precios sombra.</div>
+          </button>
+          <button class="preset-card" onclick="crearPlantillaPreset('dieta')">
+            <div class="preset-title">🥗 Problema de Dieta (Minimizar)</div>
+            <div class="preset-desc">Minimización de costos con restricciones &gt;= y &lt;= en 2 variables.</div>
+          </button>
+          <button class="preset-card" onclick="crearPlantillaPreset('entero')">
+            <div class="preset-title">💼 Selección de Proyectos (Binaria MILP)</div>
+            <div class="preset-desc">Variables 0/1 con presupuesto y horas limitadas.</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Plantilla Personalizada</div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Variables (Xn)</label>
+            <input type="number" class="input" id="tplVars" value="3" min="1" max="100">
+          </div>
+          <div class="field">
+            <label>Restricciones</label>
+            <input type="number" class="input" id="tplRestr" value="3" min="1" max="100">
+          </div>
+        </div>
+        <div class="field">
+          <label>Sentido inicial</label>
+          <select id="tplSentido">
+            <option value="MAXIMIZAR">Maximizar</option>
+            <option value="MINIMIZAR">Minimizar</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="crearPlantillaPersonalizada()">
+          ✨ Generar Plantilla en Blanco
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: AYUDA ==================== -->
+    <div id="tab-ayuda" class="tab-panel">
+      <div class="card">
+        <div class="card-title">Interpretación del Informe</div>
+        <div class="help-item">
+          <h4>Precio Sombra (Dual)</h4>
+          <p>Cuánto mejora el valor óptimo <strong>Z</strong> si aumentas en 1 unidad el límite (RHS) de una restricción vinculante.</p>
+        </div>
+        <div class="help-item">
+          <h4>Costo Reducido</h4>
+          <p>Cuánto debería mejorar el coeficiente de una variable no básica (con valor 0) para que convenga incluirla en la solución.</p>
+        </div>
+        <div class="help-item">
+          <h4>Holgura / Excedente</h4>
+          <p>Diferencia entre el límite (RHS) y el valor usado (LHS). Si es <strong>0</strong>, la restricción es <strong>Vinculante (cuello de botella)</strong>.</p>
+        </div>
+        <div class="help-item">
+          <h4>Variables Enteras / Binarias (MILP)</h4>
+          <p>El motor HiGHS resuelve modelos enteros exactos (Branch &amp; Cut). En modelos MILP el precio sombra y costo reducido no aplican.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Privacidad y Costo $0</div>
+        <p style="margin:0; font-size:12px; color:#475569;">
+          Este complemento ejecuta el motor <strong>HiGHS (WebAssembly)</strong> directamente en tu navegador.
+          <strong>Tus datos nunca se envían a servidores externos</strong> y solo accede a la hoja de cálculo actualmente abierta.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+     * 1. ESTADO GLOBAL Y CARGA DE HiGHS WebAssembly
+     * ===================================================================== */
+    const HIGHS_CDNS = [
+      "https://cdn.jsdelivr.net/npm/highs@1.8.0/build/",
+      "https://unpkg.com/highs@1.8.0/build/"
+    ];
+
+    const IS_GAS = (typeof google !== "undefined" && google.script && google.script.run);
+
+    let highsInstance = null;
+    let highsLoadPromise = null;
+    let sourceMode = "plantilla";
+    let baseModel = null;       // Modelo original leído de la hoja
+    let currentModel = null;    // Modelo actual (puede cambiar en What-If)
+    let baseResult = null;      // Resultado original
+    let lastResult = null;      // Último resultado mostrado
+
+    function setEngineStatus(state, text) {
+      const dot = document.getElementById("engineDot");
+      const label = document.getElementById("engineText");
+      dot.className = "engine-dot" + (state === "ready" ? " ready" : state === "error" ? " error" : "");
+      label.textContent = text;
+    }
+
+    function showAlert(msg, type) {
+      const el = document.getElementById("globalAlert");
+      if (!msg) {
+        el.className = "alert";
+        el.textContent = "";
+        return;
+      }
+      el.className = "alert show alert-" + (type || "info");
+      el.textContent = msg;
+    }
+
+    function loadScript(url) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = url;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error("No se pudo cargar " + url));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function getHighs() {
+      if (highsInstance) return highsInstance;
+      if (highsLoadPromise) return highsLoadPromise;
+
+      highsLoadPromise = (async () => {
+        let lastErr = null;
+        for (const baseUrl of HIGHS_CDNS) {
+          try {
+            setEngineStatus("loading", "Cargando HiGHS...");
+            if (typeof window.Module !== "function") {
+              await loadScript(baseUrl + "highs.js");
+            }
+            if (typeof window.Module !== "function") {
+              throw new Error("El módulo HiGHS no expuso el constructor esperado.");
+            }
+            highsInstance = await window.Module({
+              locateFile: (file) => baseUrl + file
+            });
+            setEngineStatus("ready", "HiGHS WASM listo");
+            return highsInstance;
+          } catch (err) {
+            lastErr = err;
+            window.Module = undefined;
+          }
+        }
+        setEngineStatus("error", "Error de motor");
+        highsLoadPromise = null;
+        throw new Error("No se pudo inicializar HiGHS WASM. Verifica tu conexión a internet. Detalle: " + (lastErr ? lastErr.message : ""));
+      })();
+
+      return highsLoadPromise;
+    }
+
+    /* =====================================================================
+     * 2. CONSTRUCTOR CPLEX LP Y PARSER DE RESULTADOS (NÚCLEO MATEMÁTICO)
+     * ===================================================================== */
+    function cleanZero(val) {
+      if (typeof val !== "number" || !isFinite(val)) return 0;
+      return Math.abs(val) < 1e-9 ? 0 : Number(val.toFixed(10));
+    }
+
+    function formatNum(val, decimals) {
+      if (val === null || val === undefined || isNaN(val)) return "-";
+      const d = decimals !== undefined ? decimals : 4;
+      return Number(cleanZero(val)).toLocaleString("es-AR", {
+        maximumFractionDigits: d
+      });
+    }
+
+    function formatLpNumber(n) {
+      if (!isFinite(n) || Math.abs(n) < 1e-12) return "0";
+      // Evita notación científica que puede molestar a algunos parsers LP
+      const str = Number(n.toPrecision(12)).toString();
+      if (str.includes("e") || str.includes("E")) {
+        return n.toFixed(10).replace(/\.?0+$/, "");
+      }
+      return str;
+    }
+
+    function buildLinearExpr(coeffs, varIds) {
+      const terms = [];
+      for (let i = 0; i < coeffs.length; i++) {
+        const c = coeffs[i];
+        if (!c || Math.abs(c) < 1e-12) continue;
+        const absStr = formatLpNumber(Math.abs(c));
+        const termBody = (absStr === "1" ? "" : absStr + " ") + varIds[i];
+        if (terms.length === 0) {
+          terms.push((c < 0 ? "-" : "") + termBody);
+        } else {
+          terms.push((c < 0 ? "- " : "+ ") + termBody);
+        }
+      }
+      if (terms.length === 0) {
+        return "0 " + varIds[0];
+      }
+      return terms.join(" ");
+    }
+
+    /**
+     * Genera un modelo en formato CPLEX LP válido para HiGHS usando IDs seguros (v0..vn, r0..rm)
+     * para evitar cualquier error por tildes, espacios o nombres duplicados del usuario.
+     */
+    function buildLpString(modelo) {
+      if (!modelo || !modelo.variables || modelo.variables.length === 0) {
+        throw new Error("El modelo no tiene variables de decisión.");
+      }
+
+      const varIds = modelo.variables.map((_, i) => "v" + i);
+      const lines = [];
+
+      // 1. Sentido y Función Objetivo
+      lines.push(modelo.sentido === "MINIMIZAR" ? "Minimize" : "Maximize");
+      const objCoeffs = modelo.variables.map(v => v.coeff);
+      lines.push(" obj: " + buildLinearExpr(objCoeffs, varIds));
+
+      // 2. Restricciones
+      if (modelo.restricciones && modelo.restricciones.length > 0) {
+        lines.push("Subject To");
+        modelo.restricciones.forEach((r, idx) => {
+          const lhsExpr = buildLinearExpr(r.coeffs, varIds);
+          const sign = r.signo === "==" ? "=" : r.signo;
+          lines.push(" r" + idx + ": " + lhsExpr + " " + sign + " " + formatLpNumber(r.rhs));
+        });
+      }
+
+      // 3. Cotas (Bounds)
+      lines.push("Bounds");
+      modelo.variables.forEach((v, i) => {
+        const id = varIds[i];
+        if (v.type === "Binary") {
+          lines.push(" 0 <= " + id + " <= 1");
+          return;
+        }
+        const hasLo = v.lower !== null && v.lower !== undefined && v.lower !== "";
+        const hasHi = v.upper !== null && v.upper !== undefined && v.upper !== "";
+
+        if (!hasLo && !hasHi) {
+          lines.push(" " + id + " free");
+        } else if (hasLo && !hasHi) {
+          lines.push(" " + formatLpNumber(v.lower) + " <= " + id + " <= +inf");
+        } else if (!hasLo && hasHi) {
+          lines.push(" -inf <= " + id + " <= " + formatLpNumber(v.upper));
+        } else {
+          if (v.lower > v.upper) {
+            throw new Error("La cota mínima de '" + v.name + "' es mayor que su cota máxima.");
+          }
+          lines.push(" " + formatLpNumber(v.lower) + " <= " + id + " <= " + formatLpNumber(v.upper));
+        }
+      });
+
+      // 4. Variables Enteras y Binarias
+      const generals = [];
+      const binaries = [];
+      modelo.variables.forEach((v, i) => {
+        if (v.type === "Integer") generals.push(varIds[i]);
+        else if (v.type === "Binary") binaries.push(varIds[i]);
+      });
+
+      if (generals.length > 0) {
+        lines.push("General");
+        lines.push(" " + generals.join(" "));
+      }
+      if (binaries.length > 0) {
+        lines.push("Binary");
+        lines.push(" " + binaries.join(" "));
+      }
+
+      lines.push("End");
+      return lines.join("\n");
+    }
+
+    function translateStatus(status) {
+      const map = {
+        "Optimal": {
+          label: "Óptimo",
+          msg: "Se encontró la solución óptima global."
+        },
+        "Infeasible": {
+          label: "Infactible",
+          msg: "No existe ninguna combinación de variables que cumpla todas las restricciones a la vez."
+        },
+        "Unbounded": {
+          label: "No acotado",
+          msg: "La función objetivo puede crecer o decrecer infinitamente; falta alguna restricción de límite."
+        },
+        "Unbounded or infeasible": {
+          label: "No acotado / Infactible",
+          msg: "El modelo es infactible o no está acotado. Revisa los signos y cotas."
+        },
+        "Time limit reached": {
+          label: "Límite de tiempo",
+          msg: "Se alcanzó el límite de tiempo antes de garantizar optimalidad."
+        }
+      };
+      return map[status] || {
+        label: status || "Desconocido",
+        msg: "Estado reportado por el solver: " + (status || "Desconocido")
+      };
+    }
+
+    function buildEquationText(modelo, zVal) {
+      const parts = [];
+      modelo.variables.forEach((v) => {
+        if (!v.coeff || Math.abs(v.coeff) < 1e-12) return;
+        const absStr = formatNum(Math.abs(v.coeff), 4);
+        const term = absStr + "·" + v.name;
+        if (parts.length === 0) {
+          parts.push((v.coeff < 0 ? "-" : "") + term);
+        } else {
+          parts.push((v.coeff < 0 ? " - " : " + ") + term);
+        }
+      });
+      const expr = parts.length > 0 ? parts.join("") : "0";
+      return "Z = " + expr + " = " + formatNum(zVal, 4);
+    }
+
+    function parseHighsResult(highsRes, modelo, solveTimeMs) {
+      const status = highsRes && highsRes.Status ? highsRes.Status : "Unknown";
+      const info = translateStatus(status);
+      const isOptimal = status === "Optimal";
+      const isMilp = modelo.variables.some(v => v.type === "Integer" || v.type === "Binary");
+
+      if (!isOptimal) {
+        return {
+          status: status,
+          statusLabel: info.label,
+          message: info.msg,
+          isOptimal: false,
+          isMilp: isMilp,
+          solveTimeMs: solveTimeMs,
+          z: null,
+          equationText: "",
+          variables: [],
+          restricciones: []
+        };
+      }
+
+      const typeLabelMap = { Continuous: "Continua", Integer: "Entera", Binary: "Binaria" };
+      const primalValues = [];
+
+      const resVars = modelo.variables.map((v, i) => {
+        const col = highsRes.Columns ? highsRes.Columns["v" + i] : null;
+        const val = col && typeof col.Primal === "number" ? cleanZero(col.Primal) : 0;
+        primalValues.push(val);
+        const rc = (!isMilp && col && typeof col.Dual === "number" && isFinite(col.Dual))
+          ? cleanZero(col.Dual)
+          : null;
+        return {
+          name: v.name,
+          type: v.type,
+          typeLabel: typeLabelMap[v.type] || "Continua",
+          coeff: v.coeff,
+          lower: v.lower,
+          upper: v.upper,
+          value: val,
+          reducedCost: rc
+        };
+      });
+
+      // Buscar filas defensivamente (Array o Objeto según versión de highs-js)
+      const findRow = (idx) => {
+        const key = "r" + idx;
+        if (!highsRes.Rows) return null;
+        if (Array.isArray(highsRes.Rows)) {
+          return highsRes.Rows.find(row => row && row.Name === key) || highsRes.Rows[idx] || null;
+        }
+        return highsRes.Rows[key] || null;
+      };
+
+      const resRestr = modelo.restricciones.map((r, idx) => {
+        let lhs = 0;
+        for (let j = 0; j < r.coeffs.length; j++) {
+          lhs += r.coeffs[j] * primalValues[j];
+        }
+        lhs = cleanZero(lhs);
+
+        let slack = 0;
+        if (r.signo === "<=") slack = cleanZero(r.rhs - lhs);
+        else if (r.signo === ">=") slack = cleanZero(lhs - r.rhs);
+        else slack = cleanZero(Math.abs(r.rhs - lhs));
+
+        const isBinding = Math.abs(r.rhs - lhs) < 1e-5;
+        const rowObj = findRow(idx);
+        const shadowPrice = (!isMilp && rowObj && typeof rowObj.Dual === "number" && isFinite(rowObj.Dual))
+          ? cleanZero(rowObj.Dual)
+          : null;
+
+        return {
+          nombre: r.nombre,
+          signo: r.signo,
+          rhs: r.rhs,
+          lhs: lhs,
+          slack: slack,
+          shadowPrice: shadowPrice,
+          isBinding: isBinding
+        };
+      });
+
+      const zVal = cleanZero(highsRes.ObjectiveValue);
+
+      return {
+        status: status,
+        statusLabel: info.label,
+        message: info.msg,
+        isOptimal: true,
+        isMilp: isMilp,
+        solveTimeMs: solveTimeMs,
+        z: zVal,
+        equationText: buildEquationText(modelo, zVal),
+        variables: resVars,
+        restricciones: resRestr
+      };
+    }
+
+    async function solveModelLocally(modelo) {
+      const highs = await getHighs();
+      const lpString = buildLpString(modelo);
+      const t0 = performance.now();
+      const highsRes = highs.solve(lpString);
+      const elapsed = Math.max(1, Math.round(performance.now() - t0));
+      return parseHighsResult(highsRes, modelo, elapsed);
+    }
+
+    /* =====================================================================
+     * 3. RENDER DE VISTA PREVIA, TABLAS, GRÁFICO 2D Y WHAT-IF
+     * ===================================================================== */
+    function renderMathPreview(modelo) {
+      const card = document.getElementById("previewCard");
+      const dims = document.getElementById("previewDims");
+      const box = document.getElementById("mathPreview");
+      card.classList.remove("hidden");
+
+      const nVars = modelo.variables.length;
+      const nRestr = modelo.restricciones.length;
+      dims.textContent = nVars + " vars · " + nRestr + " restr.";
+
+      const varNames = modelo.variables.map(v => v.name);
+      const senseKw = modelo.sentido === "MINIMIZAR" ? "Min Z" : "Max Z";
+      const objStr = buildLinearExpr(modelo.variables.map(v => v.coeff), varNames);
+
+      let html = `<span class="kw">${senseKw}</span> = ${escapeHtml(objStr)}\n`;
+      if (nRestr > 0) {
+        html += `<span class="kw">Sujeto a:</span>\n`;
+        modelo.restricciones.forEach((r) => {
+          const lhs = buildLinearExpr(r.coeffs, varNames);
+          html += `  ${escapeHtml(r.nombre)}: ${escapeHtml(lhs)} <span class="op">${escapeHtml(r.signo)}</span> ${r.rhs}\n`;
+        });
+      }
+      box.innerHTML = html.trim();
+    }
+
+    function renderResults(resultado, modelo, isWhatIfUpdate) {
+      lastResult = resultado;
+      document.getElementById("resultsSection").classList.remove("hidden");
+      document.getElementById("resTimeBadge").textContent = "⚡ " + resultado.solveTimeMs + " ms (local)";
+
+      const pill = document.getElementById("resStatusPill");
+      const nonOpt = document.getElementById("resNonOptimalMsg");
+      const tablesWrap = document.getElementById("resTablesWrap");
+      const deltaEl = document.getElementById("resDelta");
+
+      pill.textContent = resultado.statusLabel;
+      pill.className = "status-pill " + (resultado.isOptimal ? "status-optimal" : "status-bad");
+
+      if (!resultado.isOptimal) {
+        document.getElementById("resZ").textContent = "—";
+        deltaEl.textContent = "";
+        nonOpt.textContent = resultado.message;
+        nonOpt.classList.add("show");
+        tablesWrap.classList.add("hidden");
+        document.getElementById("graphCard").classList.add("hidden");
+        if (!isWhatIfUpdate) {
+          document.getElementById("whatIfCard").classList.add("hidden");
+        }
+        return;
+      }
+
+      nonOpt.classList.remove("show");
+      tablesWrap.classList.remove("hidden");
+      document.getElementById("resZ").textContent = formatNum(resultado.z, 4);
+
+      // Mostrar delta si estamos en simulación What-If
+      if (isWhatIfUpdate && baseResult && baseResult.isOptimal) {
+        const diff = cleanZero(resultado.z - baseResult.z);
+        if (Math.abs(diff) > 1e-7) {
+          const sign = diff > 0 ? "+" : "";
+          deltaEl.textContent = "(" + sign + formatNum(diff, 3) + ")";
+          deltaEl.className = "kpi-delta " + (diff > 0 ? "pos" : "neg");
+        } else {
+          deltaEl.textContent = "(sin cambio)";
+          deltaEl.className = "kpi-delta";
+        }
+      } else {
+        deltaEl.textContent = "";
+      }
+
+      // Tabla de variables
+      const varsBody = document.getElementById("resVarsBody");
+      varsBody.innerHTML = resultado.variables.map(v => `
+        <tr>
+          <td><strong>${escapeHtml(v.name)}</strong>${v.type !== "Continuous" ? ` <span style="font-size:10px; color:var(--muted);">(${v.typeLabel[0]})</span>` : ""}</td>
+          <td class="num"><strong>${formatNum(v.value, 4)}</strong></td>
+          <td class="num" style="color:var(--muted);">${v.reducedCost === null ? "N/A" : formatNum(v.reducedCost, 3)}</td>
+        </tr>
+      `).join("");
+
+      // Tabla de restricciones
+      const restrBody = document.getElementById("resRestrBody");
+      restrBody.innerHTML = resultado.restricciones.map(r => `
+        <tr class="${r.isBinding ? "binding" : ""}">
+          <td>
+            ${escapeHtml(r.nombre)}
+            ${r.isBinding ? '<span class="tag-binding">Activa</span>' : ""}
+          </td>
+          <td class="num">${formatNum(r.slack, 3)}</td>
+          <td class="num">${r.shadowPrice === null ? "N/A" : formatNum(r.shadowPrice, 3)}</td>
+        </tr>
+      `).join("");
+
+      // Gráfico 2D si hay exactamente 2 variables
+      const graphCard = document.getElementById("graphCard");
+      if (modelo.variables.length === 2) {
+        graphCard.classList.remove("hidden");
+        render2DGraph(modelo, resultado);
+      } else {
+        graphCard.classList.add("hidden");
+      }
+
+      // Simulador What-If (solo construye sliders al resolver inicialmente)
+      if (!isWhatIfUpdate) {
+        buildWhatIfSliders(modelo);
+      }
+    }
+
+    /* =====================================================================
+     * 4. GRÁFICO 2D DE REGIÓN FACTIBLE (Sutherland-Hodgman Half-Plane Clip)
+     * ===================================================================== */
+    function clipPolygonHalfPlane(poly, a, b, c) {
+      // Mantiene puntos donde a*x + b*y <= c
+      if (poly.length === 0) return [];
+      const out = [];
+      const eps = 1e-9;
+
+      for (let i = 0; i < poly.length; i++) {
+        const curr = poly[i];
+        const next = poly[(i + 1) % poly.length];
+        const dCurr = a * curr.x + b * curr.y - c;
+        const dNext = a * next.x + b * next.y - c;
+        const currIn = dCurr <= eps;
+        const nextIn = dNext <= eps;
+
+        if (currIn) out.push(curr);
+        if (currIn !== nextIn) {
+          const denom = dCurr - dNext;
+          if (Math.abs(denom) > 1e-12) {
+            const t = dCurr / denom;
+            out.push({
+              x: curr.x + t * (next.x - curr.x),
+              y: curr.y + t * (next.y - curr.y)
+            });
+          }
+        }
+      }
+      return out;
+    }
+
+    function render2DGraph(modelo, resultado) {
+      const canvas = document.getElementById("graph2d");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const v0 = modelo.variables[0];
+      const v1 = modelo.variables[1];
+      const optX = resultado.isOptimal ? resultado.variables[0].value : 0;
+      const optY = resultado.isOptimal ? resultado.variables[1].value : 0;
+
+      // Determinar ventana de vista inteligente
+      let minX = Math.min(0, optX);
+      let minY = Math.min(0, optY);
+      let maxX = Math.max(10, optX * 1.35);
+      let maxY = Math.max(10, optY * 1.35);
+
+      if (v0.lower !== null && v0.lower !== undefined) minX = Math.min(minX, v0.lower);
+      if (v1.lower !== null && v1.lower !== undefined) minY = Math.min(minY, v1.lower);
+      if (v0.upper !== null && v0.upper !== undefined && isFinite(v0.upper)) maxX = Math.max(maxX, v0.upper * 1.2);
+      if (v1.upper !== null && v1.upper !== undefined && isFinite(v1.upper)) maxY = Math.max(maxY, v1.upper * 1.2);
+
+      modelo.restricciones.forEach(r => {
+        const a = r.coeffs[0], b = r.coeffs[1], rhs = r.rhs;
+        if (Math.abs(a) > 1e-9) {
+          const xInt = rhs / a;
+          if (isFinite(xInt) && xInt > 0 && xInt < Math.max(optX, 10) * 6) maxX = Math.max(maxX, xInt * 1.15);
+          if (isFinite(xInt) && xInt < 0 && xInt > -Math.max(Math.abs(optX), 10) * 3) minX = Math.min(minX, xInt * 1.15);
+        }
+        if (Math.abs(b) > 1e-9) {
+          const yInt = rhs / b;
+          if (isFinite(yInt) && yInt > 0 && yInt < Math.max(optY, 10) * 6) maxY = Math.max(maxY, yInt * 1.15);
+          if (isFinite(yInt) && yInt < 0 && yInt > -Math.max(Math.abs(optY), 10) * 3) minY = Math.min(minY, yInt * 1.15);
+        }
+      });
+
+      const padX = (maxX - minX) * 0.08;
+      const padY = (maxY - minY) * 0.08;
+      minX -= padX * 0.4;
+      minY -= padY * 0.4;
+      maxX += padX;
+      maxY += padY;
+
+      const margin = { left: 36, right: 14, top: 14, bottom: 28 };
+      const plotW = W - margin.left - margin.right;
+      const plotH = H - margin.top - margin.bottom;
+
+      const toPxX = x => margin.left + ((x - minX) / (maxX - minX)) * plotW;
+      const toPxY = y => margin.top + plotH - ((y - minY) / (maxY - minY)) * plotH;
+
+      // Recortar polígono factible
+      let poly = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY }
+      ];
+
+      if (v0.lower !== null && v0.lower !== undefined) poly = clipPolygonHalfPlane(poly, -1, 0, -v0.lower);
+      if (v0.upper !== null && v0.upper !== undefined) poly = clipPolygonHalfPlane(poly, 1, 0, v0.upper);
+      if (v1.lower !== null && v1.lower !== undefined) poly = clipPolygonHalfPlane(poly, 0, -1, -v1.lower);
+      if (v1.upper !== null && v1.upper !== undefined) poly = clipPolygonHalfPlane(poly, 0, 1, v1.upper);
+
+      modelo.restricciones.forEach(r => {
+        const a = r.coeffs[0], b = r.coeffs[1], rhs = r.rhs;
+        if (r.signo === "<=") poly = clipPolygonHalfPlane(poly, a, b, rhs);
+        else if (r.signo === ">=") poly = clipPolygonHalfPlane(poly, -a, -b, -rhs);
+        else if (r.signo === "=") {
+          poly = clipPolygonHalfPlane(poly, a, b, rhs + 1e-4);
+          poly = clipPolygonHalfPlane(poly, -a, -b, -rhs + 1e-4);
+        }
+      });
+
+      // Grilla de fondo
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gx = margin.left + (plotW * i) / 4;
+        const gy = margin.top + (plotH * i) / 4;
+        ctx.beginPath(); ctx.moveTo(gx, margin.top); ctx.lineTo(gx, margin.top + plotH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(margin.left, gy); ctx.lineTo(margin.left + plotW, gy); ctx.stroke();
+      }
+
+      // Región factible sombreada
+      if (poly.length >= 3) {
+        ctx.fillStyle = "rgba(13, 148, 136, 0.24)";
+        ctx.strokeStyle = "#0d9488";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        poly.forEach((pt, idx) => {
+          const px = toPxX(pt.x), py = toPxY(pt.y);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Ejes X=0 e Y=0
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.2;
+      if (minX <= 0 && maxX >= 0) {
+        const x0 = toPxX(0);
+        ctx.beginPath(); ctx.moveTo(x0, margin.top); ctx.lineTo(x0, margin.top + plotH); ctx.stroke();
+      }
+      if (minY <= 0 && maxY >= 0) {
+        const y0 = toPxY(0);
+        ctx.beginPath(); ctx.moveTo(margin.left, y0); ctx.lineTo(margin.left + plotW, y0); ctx.stroke();
+      }
+
+      // Recorte al área del gráfico para dibujar rectas limpias
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(margin.left, margin.top, plotW, plotH);
+      ctx.clip();
+
+      // Rectas de restricciones
+      const lineColors = ["#2563eb", "#7c3aed", "#d97706", "#0284c7", "#db2777"];
+      modelo.restricciones.forEach((r, idx) => {
+        const a = r.coeffs[0], b = r.coeffs[1], rhs = r.rhs;
+        const isBind = resultado.restricciones[idx] && resultado.restricciones[idx].isBinding;
+        ctx.strokeStyle = lineColors[idx % lineColors.length];
+        ctx.lineWidth = isBind ? 2 : 1.2;
+        ctx.setLineDash(isBind ? [] : [4, 3]);
+
+        ctx.beginPath();
+        if (Math.abs(b) > 1e-9) {
+          const y1 = (rhs - a * minX) / b;
+          const y2 = (rhs - a * maxX) / b;
+          ctx.moveTo(toPxX(minX), toPxY(y1));
+          ctx.lineTo(toPxX(maxX), toPxY(y2));
+        } else if (Math.abs(a) > 1e-9) {
+          const xv = rhs / a;
+          ctx.moveTo(toPxX(xv), toPxY(minY));
+          ctx.lineTo(toPxX(xv), toPxY(maxY));
+        }
+        ctx.stroke();
+      });
+
+      // Recta iso-beneficio pasando por el óptimo
+      if (resultado.isOptimal && (Math.abs(v0.coeff) > 1e-9 || Math.abs(v1.coeff) > 1e-9)) {
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        const zOpt = resultado.z;
+        if (Math.abs(v1.coeff) > 1e-9) {
+          const y1 = (zOpt - v0.coeff * minX) / v1.coeff;
+          const y2 = (zOpt - v0.coeff * maxX) / v1.coeff;
+          ctx.moveTo(toPxX(minX), toPxY(y1));
+          ctx.lineTo(toPxX(maxX), toPxY(y2));
+        } else {
+          const xv = zOpt / v0.coeff;
+          ctx.moveTo(toPxX(xv), toPxY(minY));
+          ctx.lineTo(toPxX(xv), toPxY(maxY));
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Punto óptimo
+      if (resultado.isOptimal) {
+        const px = toPxX(optX);
+        const py = toPxY(optY);
+        ctx.fillStyle = "rgba(220, 38, 38, 0.2)";
+        ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        const label = "(" + formatNum(optX, 2) + ", " + formatNum(optY, 2) + ")";
+        ctx.font = "bold 10.5px sans-serif";
+        const tw = ctx.measureText(label).width;
+        const lx = Math.min(Math.max(px + 7, margin.left + 2), W - tw - 6);
+        const ly = Math.max(py - 8, margin.top + 12);
+        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.fillRect(lx - 3, ly - 10, tw + 6, 13);
+        ctx.fillStyle = "#991b1b";
+        ctx.fillText(label, lx, ly);
+      }
+
+      // Etiquetas de ejes
+      ctx.fillStyle = "#475569";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(v0.name + " (" + formatNum(maxX, 1) + ")", margin.left + plotW / 2, H - 7);
+
+      ctx.save();
+      ctx.translate(11, margin.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(v1.name + " (" + formatNum(maxY, 1) + ")", 0, 0);
+      ctx.restore();
+    }
+
+    /* =====================================================================
+     * 5. SIMULADOR INTERACTIVO WHAT-IF
+     * ===================================================================== */
+    function buildWhatIfSliders(modelo) {
+      const card = document.getElementById("whatIfCard");
+      const container = document.getElementById("whatIfSliders");
+      const applyBtn = document.getElementById("btnApplyWhatIf");
+
+      // Limitar a modelos manejables visualmente (hasta 8 controles)
+      const maxControls = 8;
+      const items = [];
+
+      modelo.restricciones.forEach((r, idx) => {
+        if (items.length < maxControls) {
+          items.push({ kind: "rhs", idx: idx, label: "Límite: " + r.nombre, val: r.rhs });
+        }
+      });
+      modelo.variables.forEach((v, idx) => {
+        if (items.length < maxControls) {
+          items.push({ kind: "obj", idx: idx, label: "Coef. Z: " + v.name, val: v.coeff });
+        }
+      });
+
+      if (items.length === 0) {
+        card.classList.add("hidden");
+        return;
+      }
+
+      card.classList.remove("hidden");
+      applyBtn.style.display = (modelo.sourceMode === "plantilla" && IS_GAS) ? "inline-flex" : "none";
+
+      container.innerHTML = items.map((item, k) => {
+        const span = Math.max(Math.abs(item.val) * 0.6, 10);
+        const min = Number((item.val - span).toFixed(2));
+        const max = Number((item.val + span).toFixed(2));
+        const step = Number((span / 40).toFixed(2)) || 0.5;
+        return `
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>${escapeHtml(item.label)}</span>
+              <span class="slider-val" id="wiVal_${k}">${formatNum(item.val, 2)}</span>
+            </div>
+            <input type="range" id="wiRange_${k}" min="${min}" max="${max}" step="${step}" value="${item.val}"
+              data-kind="${item.kind}" data-idx="${item.idx}" data-k="${k}"
+              oninput="onWhatIfInput(this)">
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function onWhatIfInput(el) {
+      if (!currentModel) return;
+      const val = parseFloat(el.value);
+      const kind = el.dataset.kind;
+      const idx = parseInt(el.dataset.idx, 10);
+      const k = el.dataset.k;
+
+      document.getElementById("wiVal_" + k).textContent = formatNum(val, 2);
+
+      if (kind === "rhs") currentModel.restricciones[idx].rhs = val;
+      else if (kind === "obj") currentModel.variables[idx].coeff = val;
+
+      try {
+        const res = await solveModelLocally(currentModel);
+        renderMathPreview(currentModel);
+        renderResults(res, currentModel, true);
+      } catch (err) {
+        showAlert("Error al simular: " + err.message, "error");
+      }
+    }
+
+    async function resetWhatIf() {
+      if (!baseModel) return;
+      currentModel = JSON.parse(JSON.stringify(baseModel));
+      renderMathPreview(currentModel);
+      const res = await solveModelLocally(currentModel);
+      renderResults(res, currentModel, false);
+      showAlert("Valores originales restaurados.", "info");
+    }
+
+    function aplicarEscenarioWhatIf() {
+      if (!IS_GAS || !currentModel) return;
+      showAlert("Guardando escenario en la plantilla...", "info");
+      google.script.run
+        .withSuccessHandler(() => {
+          baseModel = JSON.parse(JSON.stringify(currentModel));
+          baseResult = lastResult;
+          exportarResultadosManual();
+        })
+        .withFailureHandler(err => showAlert("Error al guardar: " + err.message, "error"))
+        .aplicarEscenarioEnPlantilla(currentModel);
+    }
+
+    /* =====================================================================
+     * 6. PUENTE CON GOOGLE APPS SCRIPT (google.script.run)
+     * ===================================================================== */
+    function readModelFromSheets() {
+      if (!IS_GAS) {
+        // Modelo de ejemplo en modo local fuera de Google Sheets
+        return Promise.resolve({
+          sourceMode: "plantilla",
+          sheetName: "Modelo_Simplex",
+          formato: "nuevo",
+          sentido: "MAXIMIZAR",
+          variables: [
+            { name: "Mesas", coeff: 50, type: "Continuous", lower: 0, upper: null },
+            { name: "Sillas", coeff: 30, type: "Continuous", lower: 0, upper: null }
+          ],
+          restricciones: [
+            { nombre: "Horas Carpintería", coeffs: [2, 1], signo: "<=", rhs: 100 },
+            { nombre: "Horas Acabado", coeffs: [1, 2], signo: "<=", rhs: 80 },
+            { nombre: "Demanda Mesas", coeffs: [1, 0], signo: "<=", rhs: 40 }
+          ]
+        });
+      }
+
+      return new Promise((resolve, reject) => {
+        if (sourceMode === "plantilla") {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(err => reject(new Error(err.message || String(err))))
+            .leerModeloDesdePlantilla();
+        } else {
+          const rangos = {
+            sentido: document.getElementById("freeSentido").value,
+            defaultType: document.getElementById("freeTipo").value,
+            allowNegative: document.getElementById("freeAllowNeg").checked,
+            objRange: document.getElementById("freeObjRange").value.trim(),
+            matrixRange: document.getElementById("freeMatrixRange").value.trim(),
+            signsRange: document.getElementById("freeSignsRange").value.trim(),
+            rhsRange: document.getElementById("freeRhsRange").value.trim(),
+            varNamesRange: document.getElementById("freeVarNamesRange").value.trim(),
+            restrNamesRange: document.getElementById("freeRestrNamesRange").value.trim()
+          };
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(err => reject(new Error(err.message || String(err))))
+            .leerModeloDesdeRangos(rangos);
+        }
+      });
+    }
+
+    async function cargarPreview() {
+      try {
+        showAlert("Leyendo datos de la hoja...", "info");
+        const modelo = await readModelFromSheets();
+        renderMathPreview(modelo);
+        showAlert("Modelo leído correctamente (" + modelo.variables.length + " variables, " + modelo.restricciones.length + " restricciones).", "success");
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    }
+
+    async function resolverFlujoCompleto() {
+      const btnP = document.getElementById("btnResolverPlantilla");
+      const btnL = document.getElementById("btnResolverLibre");
+      btnP.disabled = true;
+      btnL.disabled = true;
+
+      try {
+        showAlert("Leyendo modelo y resolviendo con HiGHS...", "info");
+        const modelo = await readModelFromSheets();
+        baseModel = JSON.parse(JSON.stringify(modelo));
+        currentModel = JSON.parse(JSON.stringify(modelo));
+
+        renderMathPreview(modelo);
+        const resultado = await solveModelLocally(modelo);
+        baseResult = resultado;
+        renderResults(resultado, modelo, false);
+
+        const autoWrite = document.getElementById("chkAutoWrite").checked;
+        if (autoWrite && IS_GAS) {
+          await new Promise((resolve, reject) => {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(err => reject(new Error(err.message || String(err))))
+              .escribirResultadosEnHoja(resultado, modelo);
+          });
+          showAlert("¡Resuelto en " + resultado.solveTimeMs + " ms! Informe guardado en 'Informe_Detallado'.", "success");
+        } else {
+          showAlert("¡Resuelto localmente en " + resultado.solveTimeMs + " ms!", "success");
+        }
+      } catch (err) {
+        showAlert(err.message, "error");
+      } finally {
+        btnP.disabled = false;
+        btnL.disabled = false;
+      }
+    }
+
+    function exportarResultadosManual() {
+      if (!lastResult || !currentModel) return;
+      if (!IS_GAS) {
+        showAlert("En Google Sheets esto genera automáticamente la pestaña 'Informe_Detallado'.", "info");
+        return;
+      }
+      showAlert("Escribiendo informe en la hoja...", "info");
+      google.script.run
+        .withSuccessHandler(() => showAlert("Informe actualizado en 'Informe_Detallado'.", "success"))
+        .withFailureHandler(err => showAlert("Error al exportar: " + err.message, "error"))
+        .escribirResultadosEnHoja(lastResult, currentModel);
+    }
+
+    function limpiarResultadosSheet() {
+      if (!IS_GAS) {
+        document.getElementById("resultsSection").classList.add("hidden");
+        showAlert("Resultados limpiados (modo local).", "info");
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(() => {
+          document.getElementById("resultsSection").classList.add("hidden");
+          showAlert("Resultados limpiados en la hoja.", "info");
+        })
+        .withFailureHandler(err => showAlert(err.message, "error"))
+        .limpiarSoloResultados();
+    }
+
+    function pickRange(inputId) {
+      if (!IS_GAS) {
+        showAlert("El selector de celdas funciona dentro de Google Sheets.", "warn");
+        return;
+      }
+      google.script.run
+        .withSuccessHandler((sel) => {
+          document.getElementById(inputId).value = sel.a1Notation;
+          showAlert("Rango capturado: " + sel.a1Notation + " (" + sel.rows + "×" + sel.cols + ")", "info");
+        })
+        .withFailureHandler(err => showAlert(err.message, "error"))
+        .obtenerSeleccionActual();
+    }
+
+    function crearPlantillaPreset(preset) {
+      if (!IS_GAS) {
+        showAlert("Abre el complemento en Google Sheets para crear la hoja de plantilla.", "warn");
+        return;
+      }
+      showAlert("Generando plantilla '" + preset + "'...", "info");
+      google.script.run
+        .withSuccessHandler((info) => {
+          showAlert("Plantilla creada en '" + info.sheetName + "' (" + info.nVars + " vars, " + info.nRestr + " restr.). ¡Lista para resolver!", "success");
+          switchTab("resolver");
+          setSourceMode("plantilla");
+        })
+        .withFailureHandler(err => showAlert(err.message, "error"))
+        .generarPlantilla({ preset: preset });
+    }
+
+    function crearPlantillaPersonalizada() {
+      if (!IS_GAS) {
+        showAlert("Abre el complemento en Google Sheets para crear la hoja de plantilla.", "warn");
+        return;
+      }
+      const nVars = parseInt(document.getElementById("tplVars").value, 10) || 2;
+      const nRestr = parseInt(document.getElementById("tplRestr").value, 10) || 2;
+      const sentido = document.getElementById("tplSentido").value;
+      showAlert("Generando plantilla personalizada...", "info");
+      google.script.run
+        .withSuccessHandler((info) => {
+          showAlert("Plantilla creada en '" + info.sheetName + "'. Completa los datos y presiona Resolver.", "success");
+          switchTab("resolver");
+          setSourceMode("plantilla");
+        })
+        .withFailureHandler(err => showAlert(err.message, "error"))
+        .generarPlantilla({ preset: "blanco", nVars: nVars, nRestr: nRestr, sentido: sentido });
+    }
+
+    /* =====================================================================
+     * 7. NAVEGACIÓN UI E INICIALIZACIÓN
+     * ===================================================================== */
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
+    }
+
+    function setSourceMode(mode) {
+      sourceMode = mode;
+      document.getElementById("modePlantillaBtn").classList.toggle("active", mode === "plantilla");
+      document.getElementById("modeLibreBtn").classList.toggle("active", mode === "libre");
+      document.getElementById("panelPlantilla").classList.toggle("hidden", mode !== "plantilla");
+      document.getElementById("panelLibre").classList.toggle("hidden", mode !== "libre");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Precargar HiGHS WASM apenas se abre la barra lateral
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!IS_GAS) {
+        document.getElementById("localBanner").classList.add("show");
+      }
+      getHighs().catch(err => showAlert(err.message, "error"));
+    });
+  </script>
+</body>
+</html>

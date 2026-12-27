@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidad — Optimizador Simplex para Google Sheets</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 0 20px;
+      color: #1e293b;
+      line-height: 1.65;
+    }
+    h1 { color: #1a365d; margin-bottom: 4px; }
+    h2 { color: #2b6cb0; margin-top: 28px; font-size: 1.15rem; }
+    .meta { color: #64748b; font-size: 0.9rem; margin-bottom: 24px; }
+    .box {
+      background: #f0fdfa;
+      border-left: 4px solid #0d9488;
+      padding: 12px 16px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Política de Privacidad</h1>
+  <p class="meta">Optimizador Simplex (HiGHS WASM) para Google Sheets · Última actualización: 2026</p>
+
+  <div class="box">
+    <strong>Resumen:</strong> Este complemento ejecuta el cálculo de optimización <strong>100% localmente en tu navegador</strong> mediante WebAssembly (HiGHS). No recopilamos, almacenamos ni enviamos los datos de tus hojas de cálculo a ningún servidor externo.
+  </div>
+
+  <h2>1. Datos a los que accede el complemento</h2>
+  <p>
+    El complemento solicita únicamente los permisos mínimos necesarios de Google Workspace:
+  </p>
+  <ul>
+    <li><code>https://www.googleapis.com/auth/spreadsheets.currentonly</code>: permite leer el modelo matemático y escribir el informe de resultados exclusivamente en la hoja de cálculo que el usuario tiene abierta al momento de ejecutar el complemento.</li>
+    <li><code>https://www.googleapis.com/auth/script.container.ui</code>: permite mostrar el menú y la barra lateral interactiva dentro de Google Sheets.</li>
+  </ul>
+
+  <h2>2. Cómo se procesan tus datos</h2>
+  <p>
+    Los coeficientes, nombres de variables y restricciones leídos de tu hoja de cálculo se transfieren directamente a la barra lateral en tu propio navegador, donde se resuelven mediante el motor open-source <strong>HiGHS (WebAssembly)</strong>. Los resultados se escriben de vuelta en tu hoja de cálculo. Ningún dato de tu hoja sale hacia servidores del desarrollador ni de terceros.
+  </p>
+
+  <h2>3. Almacenamiento y compartición con terceros</h2>
+  <p>
+    No recopilamos información personal identificable, no usamos cookies de seguimiento, no vendemos datos y no compartimos información con terceros.
+  </p>
+
+  <h2>4. Cumplimiento con la Política de Datos de Usuario de Google</h2>
+  <p>
+    El uso y la transferencia de información recibida de las APIs de Google por parte de Optimizador Simplex cumple estrictamente con la
+    <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Política de Datos de Usuario de los Servicios API de Google</a>, incluidos los requisitos de Uso Limitado (<em>Limited Use</em>).
+  </p>
+
+  <h2>5. Contacto</h2>
+  <p>
+    Si tienes consultas sobre esta política de privacidad, puedes abrir un issue o contactar al desarrollador a través del repositorio oficial del proyecto.
+  </p>
+</body>
+</html>
